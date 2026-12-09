@@ -183,7 +183,7 @@ class DetectionTests(unittest.TestCase):
     def test_block_targets_never_include_internal_hosts(self):
         inbound, outbound, isolate = output.block_targets(self.alerts, self.eng, allow=['198.51.100.200'])
         self.assertEqual(set(inbound), {'203.0.113.45'})
-        self.assertEqual(set(outbound), {'203.0.113.99'})  # C2 host was allow-listed
+        self.assertEqual(set(outbound), {'203.0.113.99', '192.0.2.66'})  # C2 host was allow-listed
         self.assertTrue(all(ip.startswith('10.') for ip in isolate))
         self.assertNotIn('10.0.0.1', isolate)  # the spoofed gateway is the victim of ARP spoofing, not the attacker
 

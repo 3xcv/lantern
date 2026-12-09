@@ -59,6 +59,9 @@ def block_targets(alerts, engine, min_severity='high', allow=()):
                     isolate.setdefault(ip, why)
             elif bucket is inbound or (a['src'] and engine.is_home(a['src'])):
                 bucket.setdefault(ip, why)
+    for f in engine.flows.values():  # an IOC alert may fire on the DNS lookup: still block the bad IP itself
+        if f.server in engine.bad_ips and f.server not in allow and engine.is_home(f.client):
+            outbound.setdefault(f.server, 'Known-bad IP from threat intel')
     return inbound, outbound, isolate
 
 
@@ -83,7 +86,7 @@ def write_block_scripts(inbound, outbound, isolate, out_dir):
 def report(alerts, engine, source, path, response=None):
     sev = Counter(a['severity'] for a in alerts)
     flows = list(engine.flows.values())
-    protos = Counter(f.service or f.proto for f in flows)
+    protos = Counter(f.service or f'other {f.proto}' for f in flows)
     talkers = Counter()
     for f in flows:
         talkers[f.client] += f.bytes_c
