@@ -1,0 +1,5 @@
+# Threat-intel indicators: one IPv4 address or domain per line, '#' starts a comment.
+# A domain also matches its subdomains. Replace or extend with a real feed (abuse.ch, AlienVault OTX, MISP export).
+# The demo entries use documentation ranges (RFC 5737) and reserved names (RFC 2606).
+192.0.2.66              # demo: known C2 server
+evil-c2.example         # demo: malware command-and-control domain
