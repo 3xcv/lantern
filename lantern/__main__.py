@@ -78,7 +78,8 @@ def list_rules(a):
 
 
 def main(argv=None):
-    sys.stdout.reconfigure(line_buffering=True)
+    if hasattr(sys.stdout, 'reconfigure'):  # not there when stdout is redirected to a StringIO (tests, embedding)
+        sys.stdout.reconfigure(line_buffering=True)
     p = argparse.ArgumentParser(prog='lantern', description='Network intrusion detection from packet captures.')
     p.add_argument('--rules', default=str(ROOT / 'rules'), help='a .rules file or a folder of them')
     p.add_argument('--intel', default=str(ROOT / 'intel' / 'indicators.txt'), help='IOC list: IPs and domains')
