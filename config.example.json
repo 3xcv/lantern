@@ -1,0 +1,48 @@
+{
+  "home_net": [
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "192.168.0.0/16"
+  ],
+  "suppress": 600,
+  "portscan": {
+    "ports": 15,
+    "window": 60
+  },
+  "sweep": {
+    "hosts": 15,
+    "window": 60
+  },
+  "bruteforce": {
+    "attempts": 10,
+    "window": 60,
+    "ports": [
+      21,
+      22,
+      23,
+      445,
+      1433,
+      3306,
+      3389,
+      5900
+    ]
+  },
+  "synflood": {
+    "syns": 300,
+    "window": 10
+  },
+  "dns_tunnel": {
+    "queries": 10,
+    "window": 300,
+    "min_label": 30,
+    "min_entropy": 3.5
+  },
+  "beacon": {
+    "min_connections": 8,
+    "min_interval": 10,
+    "max_jitter": 0.15
+  },
+  "exfil": {
+    "bytes": 50000000
+  }
+}
