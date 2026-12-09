@@ -1,0 +1,22 @@
+# Lantern signature rules: a subset of the Suricata rule language (see lantern/rules.py for what is supported).
+# metadata keys: mitre <technique>, tactic <ATT&CK tactic>, severity <critical|high|medium|low>
+
+# ---- web application attacks (T1190) --------------------------------------------------------------------------
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"SQL injection: UNION SELECT in URI"; http.uri; content:"union"; nocase; content:"select"; nocase; classtype:web-application-attack; sid:1000001; rev:1; metadata:mitre T1190, tactic Initial Access, severity high;)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"SQL injection: boolean tautology in URI"; http.uri; pcre:"/'\s*(or|and)\s+'?\d+'?\s*=\s*'?\d/i"; classtype:web-application-attack; sid:1000002; rev:1; metadata:mitre T1190, tactic Initial Access, severity high;)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"Path traversal in URI"; http.uri; pcre:"/\.\.[\/\\]|\/etc\/(passwd|shadow)|win\.ini/i"; classtype:web-application-attack; sid:1000003; rev:1; metadata:mitre T1190, tactic Initial Access, severity high;)
+alert http any any -> $HOME_NET any (msg:"Log4Shell JNDI lookup (CVE-2021-44228)"; http.header; content:"${jndi:"; nocase; classtype:attempted-admin; sid:1000004; rev:1; metadata:mitre T1190, tactic Initial Access, severity critical;)
+alert http any any -> $HOME_NET any (msg:"Shellshock function definition in header (CVE-2014-6271)"; http.header; content:"() {"; classtype:attempted-admin; sid:1000005; rev:1; metadata:mitre T1190, tactic Initial Access, severity critical;)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"OS command injection in URI"; http.uri; pcre:"/[;|`]\s*(id|whoami|uname|cat\s+\/etc|wget|curl|nc)\b/i"; classtype:web-application-attack; sid:1000006; rev:1; metadata:mitre T1190, tactic Initial Access, severity high;)
+
+# ---- reconnaissance (T1595) -------------------------------------------------------------------------------------
+alert http any any -> $HOME_NET any (msg:"Attack tool User-Agent"; http.user_agent; pcre:"/sqlmap|nikto|nmap|masscan|zgrab|nuclei|gobuster|dirbuster|wpscan|hydra/i"; classtype:attempted-recon; sid:1000010; rev:1; metadata:mitre T1595.002, tactic Reconnaissance, severity low;)
+
+# ---- credentials exposed in cleartext (T1040: anyone on the path can sniff them) ---------------------------------
+alert tcp any any -> any 21 (msg:"FTP password sent in cleartext"; content:"PASS|20|"; classtype:policy-violation; sid:1000020; rev:1; metadata:mitre T1040, tactic Credential Access, severity medium;)
+alert http any any -> any any (msg:"HTTP Basic authentication over cleartext HTTP"; http.header; content:"Authorization|3a 20|Basic"; nocase; classtype:policy-violation; sid:1000021; rev:1; metadata:mitre T1040, tactic Credential Access, severity medium;)
+alert tcp any any -> any 23 (msg:"Telnet session (cleartext remote login)"; content:"|ff fb|"; classtype:policy-violation; sid:1000022; rev:1; metadata:mitre T1040, tactic Credential Access, severity medium;)
+
+# ---- malware delivery and C2 -----------------------------------------------------------------------------------
+alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"Executable or script downloaded over cleartext HTTP"; http.uri; pcre:"/\.(exe|dll|ps1|hta|vbs|scr|bat)(\?|$)/i"; classtype:policy-violation; sid:1000030; rev:1; metadata:mitre T1105, tactic Command and Control, severity medium;)
+alert http $HOME_NET any -> any any (msg:"PowerShell User-Agent on the network"; http.user_agent; content:"WindowsPowerShell"; nocase; classtype:trojan-activity; sid:1000031; rev:1; metadata:mitre T1059.001, tactic Execution, severity medium;)
