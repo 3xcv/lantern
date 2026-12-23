@@ -10,7 +10,7 @@ from pathlib import Path
 from lantern import __main__ as cli, decode, detect, output, pcap, rules, samples
 
 ROOT = Path(__file__).resolve().parent.parent
-VARS = {'HOME_NET': '[10.0.0.0/8,172.16.0.0/12,192.168.0.0/16]'}
+VARS = {'HOME_NET': '[' + ','.join(detect.merge_config()['home_net']) + ']'}  # same as the CLI builds
 VARS['EXTERNAL_NET'] = '!' + VARS['HOME_NET']
 SIGS = rules.load(ROOT / 'rules' / 'lantern.rules', VARS)
 IOCS = cli.load_iocs(ROOT / 'intel' / 'indicators.txt')
@@ -116,6 +116,58 @@ class DecodeTests(unittest.TestCase):
             decode.decode(0, bytes(mutated))  # corrupted
         for _ in range(2000):
             decode.decode(0, r.randbytes(r.randint(0, 120)))  # noise
+
+
+def ipv6_frame(src, dst, next_header, payload, ext=b''):
+    """Ethernet + IPv6 frame built by hand (independent of the decoder); ext is raw extension header bytes."""
+    import ipaddress
+    body = ext + payload
+    first = next_header if not ext else 0  # hop-by-hop comes first when ext is given
+    hdr = struct.pack('!IHBB', 6 << 28, len(body), first, 64) + ipaddress.IPv6Address(src).packed + ipaddress.IPv6Address(dst).packed
+    return b'\x02' * 6 + b'\x04' * 6 + b'\x86\xdd' + hdr + body
+
+
+class IPv6Tests(unittest.TestCase):
+    A, B = '2001:db8::45', 'fd00::5'  # documentation prefix attacker, ULA (home) server
+
+    def tcp(self, sport, dport, flags=0x02, payload=b''):
+        return struct.pack('!HHIIHHHH', sport, dport, 1, 0, (5 << 12) | flags, 65535, 0, 0) + payload
+
+    def test_tcp_http_through_hop_by_hop_header(self):
+        hbh = bytes([6, 0]) + b'\x01\x04\x00\x00\x00\x00'  # next=TCP, len 0 (8 bytes), PadN option
+        http = b'GET /x HTTP/1.1\r\nHost: shop.example\r\nUser-Agent: sqlmap/1.8\r\n\r\n'
+        p = decode.decode(1.0, ipv6_frame(self.A, self.B, 6, self.tcp(40000, 80, 0x18, http), hbh))
+        self.assertEqual((p['src'], p['dst'], p['proto'], p['dport'], p['flags']), (self.A, self.B, 'tcp', 80, 'PA'))
+        self.assertEqual((p['http']['host'], p['payload_len'], p['ip_len']), ('shop.example', len(http), 40 + 8 + 20 + len(http)))
+        self.assertTrue(any(r.match(p) for r in SIGS))  # the scanner signature fires on IPv6 too
+
+    def test_dns_over_ipv6_and_raw_link(self):
+        q = samples.dns_query(7, 'a' * 40 + '.example.org')
+        udp = struct.pack('!HHHH', 5353, 53, 8 + len(q), 0) + q
+        frame = ipv6_frame(self.B, '2001:db8::53', 17, udp)
+        p = decode.decode(1.0, frame[14:], linktype=decode.LINK_RAW)
+        self.assertEqual((p['proto'], p['dns']['qname']), ('udp', 'a' * 40 + '.example.org'))
+
+    def test_non_first_fragment_is_skipped(self):
+        frag = bytes([6, 0]) + struct.pack('!HI', 185 << 3, 1)  # offset 185*8: not the first fragment
+        frame = ipv6_frame(self.A, self.B, 44, self.tcp(1, 2), b'')
+        frame = frame[:20] + bytes([44]) + frame[21:54] + frag + frame[54:]  # next header = fragment, then insert it
+        frame = frame[:18] + struct.pack('!H', len(frame) - 54) + frame[20:]
+        self.assertIsNone(decode.decode(1.0, frame))
+
+    def test_icmpv6_sweep_and_ssh_brute_force(self):
+        eng = detect.Engine(None, SIGS, IOCS)
+        for i in range(1, 40):
+            eng.process(decode.decode(i, ipv6_frame(self.A, f'fd00::{i:x}', 58, bytes([128, 0, 0, 0, 0, 1, 0, i]))))
+        for i in range(60):
+            eng.process(decode.decode(100 + i, ipv6_frame(self.A, self.B, 6, self.tcp(41000 + i, 22))))
+        fired = {a['rule_id'] for a in eng.finish()}
+        self.assertTrue({'LN-002', 'LN-003'} <= fired, fired)
+        inbound, _, _ = output.block_targets(eng.alerts, eng)
+        self.assertIn(self.A, inbound)
+        with tempfile.TemporaryDirectory() as d:
+            output.write_block_scripts(inbound, {}, {}, Path(d))
+            self.assertIn(f'ip6tables -I INPUT -s {self.A} -j DROP', (Path(d) / 'block.sh').read_text())
 
 
 class RuleTests(unittest.TestCase):
