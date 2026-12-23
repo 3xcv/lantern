@@ -18,7 +18,7 @@ pcap.read() ─> decode.decode() ─> Engine.process() ─┬─> behavioural de
 |---|---|
 | pcap (libpcap) | both byte orders; microsecond (`a1b2c3d4`) and nanosecond (`a1b23c4d`) timestamps |
 | pcapng (Wireshark default) | Section Header, Interface Description (with `if_tsresol` for the timestamp unit), Enhanced Packet and Simple Packet blocks; several interfaces and sections |
-| Link types | Ethernet (1), raw IPv4 (101), Linux cooked capture SLL (113, from `tcpdump -i any`) |
+| Link types | Ethernet (1), raw IP (101, IPv4 or IPv6), Linux cooked capture SLL (113, from `tcpdump -i any`) |
 
 Each record yields `(timestamp, bytes, original length, link type)`. The **original length** matters: captures are
 often cut to a snap length, so Lantern counts traffic volume from the IP header's length field, never from the
@@ -31,7 +31,8 @@ Each frame becomes a plain dict. All fields are optional, so a detector checks f
 | Field | From | Example |
 |---|---|---|
 | `ts`, `proto` | all | `1765000000.25`, `tcp` / `udp` / `icmp` / `arp` |
-| `src`, `dst`, `ttl`, `ip_len` | IPv4 | `10.0.0.23`, `198.51.100.200`, `64`, `1500` |
+| `src`, `dst`, `ttl`, `ip_len` | IPv4 / IPv6 | `10.0.0.23`, `2001:db8::45`, `64`, `1500` |
+| `ipv6` | IPv6 | `True` (ICMPv6 is `proto` `icmp`; its echo request is type 128) |
 | `src_mac`, `dst_mac` | Ethernet | `02:00:0a:00:00:17` |
 | `sport`, `dport`, `flags`, `payload`, `payload_len` | TCP / UDP | `51953`, `443`, `SA` (SYN+ACK) |
 | `icmp_type`, `icmp_code` | ICMP | `8` (echo request) |

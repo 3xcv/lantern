@@ -21,12 +21,12 @@ scratch, with no Scapy, no dpkt and no libpcap.
 ```
  .pcap / .pcapng ─> capture reader ─> decoders ─────────> detection engine ──┬─> alerts.jsonl  (Suricata EVE style)
  (Wireshark,         (pcap, pcapng)   Ethernet/VLAN/SLL     9 behavioural     ├─> conn.csv      (Zeek style)
-  tcpdump)                            ARP IPv4 TCP UDP      12 signatures     ├─> report.md     (incident report)
-                                      ICMP DNS HTTP TLS     + threat intel    └─> block.sh / block.ps1 (response)
+  tcpdump)                            ARP IPv4 IPv6 TCP     12 signatures     ├─> report.md     (incident report)
+                                      UDP ICMP DNS HTTP TLS + threat intel    └─> block.sh / block.ps1 (response)
                                               └─> flow tracker ─> beaconing + exfiltration analysis
 ```
 
-**What this project demonstrates:** packet-level protocol knowledge (Ethernet, ARP, IPv4, TCP, UDP, ICMP, DNS, HTTP,
+**What this project demonstrates:** packet-level protocol knowledge (Ethernet, ARP, IPv4, IPv6, TCP, UDP, ICMP, DNS, HTTP,
 TLS), network detection engineering (behavioural and signature-based), Suricata rule writing, MITRE ATT&CK mapping,
 threat-intel matching, incident response (containment without blocking your own network), and defensive coding
 against hostile input.
@@ -137,7 +137,7 @@ Packets are attacker-controlled input, so:
 - Every decoder is bounds-checked. A malformed or truncated frame is skipped, never fatal. The tests feed thousands
   of fuzzed and truncated frames through the decoders.
 - DNS name decompression has a loop limit, so a crafted packet cannot hang the parser.
-- Only addresses that parse as valid IPv4 are written into the generated scripts. A crafted value can never inject a
+- Only addresses that parse as valid IPv4 or IPv6 are written into the generated scripts. A crafted value can never inject a
   shell command.
 - Rules are validated when they load. An unknown keyword or a bad regex stops the run with the file and line number,
   instead of being silently skipped.
@@ -164,7 +164,9 @@ CI runs the suite on Linux and Windows with Python 3.10 to 3.13.
 
 - **Offline analysis:** Lantern reads capture files and does not sniff live traffic. A live mode would need raw
   sockets or Npcap/libpcap.
-- **IPv4 only:** IPv6 packets and IP fragments are skipped and counted in the "skipped" figure.
+- **No fragment reassembly:** IPv4 and IPv6 fragments after the first are skipped and counted in the "skipped"
+  figure. IPv6 is decoded through its extension headers (hop-by-hop, routing, destination options, AH,
+  fragment). ESP-encrypted IPv6 is skipped.
 - **No stream reassembly:** signatures match each packet on its own, so an attack split across TCP segments can
   slip past. Suricata reassembles streams.
 - **No HTTPS inspection:** encrypted traffic is judged by metadata (SNI, timing, volume), which is exactly what
@@ -175,7 +177,7 @@ CI runs the suite on Linux and Windows with Python 3.10 to 3.13.
 ```
 lantern/
   pcap.py        pcap + pcapng reader, pcap writer
-  decode.py      Ethernet/VLAN/SLL, ARP, IPv4, TCP, UDP, ICMP, DNS, HTTP, TLS SNI
+  decode.py      Ethernet/VLAN/SLL, ARP, IPv4, IPv6, TCP, UDP, ICMP(v6), DNS, HTTP, TLS SNI
   rules.py       Suricata-subset rule parser and matcher
   detect.py      behavioural detections, flow tracking, beaconing and exfiltration analysis
   output.py      EVE alerts, conn log, Markdown report, block scripts
