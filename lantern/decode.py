@@ -1,11 +1,14 @@
-"""Decode raw frames into packet dicts: Ethernet/VLAN/Linux-SLL -> ARP, IPv4 -> TCP/UDP/ICMP -> DNS, HTTP, TLS SNI.
+"""Decode raw frames into packet dicts: Ethernet/VLAN/Linux-SLL -> ARP, IPv4/IPv6 -> TCP/UDP/ICMP -> DNS, HTTP, TLS SNI.
 
-IPv6 and IP fragments are skipped (see Limitations in the README).
+Non-first IP fragments are skipped (see Limitations in the README). ICMPv6 is reported as proto 'icmp' with
+the ICMPv6 type, so echo request is type 128 there.
 """
+import ipaddress
 import socket
 import struct
 
-ETH_IPV4, ETH_ARP, ETH_VLAN = 0x0800, 0x0806, 0x8100
+ETH_IPV4, ETH_ARP, ETH_VLAN, ETH_IPV6 = 0x0800, 0x0806, 0x8100, 0x86DD
+IPV6_EXT = {0, 43, 60, 51}  # hop-by-hop, routing, destination options, AH: skipped to reach the transport header
 LINK_ETHERNET, LINK_RAW, LINK_SLL = 1, 101, 113
 TCP_FLAGS = 'FSRPAU'  # bit order: FIN SYN RST PSH ACK URG
 HTTP_METHODS = (b'GET ', b'POST ', b'PUT ', b'HEAD ', b'DELETE ', b'OPTIONS ', b'PATCH ', b'CONNECT ')
@@ -33,7 +36,7 @@ def _decode(ts, frame, linktype):
     elif linktype == LINK_SLL:
         etype, off = struct.unpack('!H', frame[14:16])[0], 16
     elif linktype == LINK_RAW:
-        etype, off = ETH_IPV4, 0
+        etype, off = (ETH_IPV6 if frame[0] >> 4 == 6 else ETH_IPV4), 0
     else:
         return None
 
@@ -42,16 +45,32 @@ def _decode(ts, frame, linktype):
         pkt.update(proto='arp', arp_op=op, src_mac=mac(frame[off + 8:off + 14]),
                    src=socket.inet_ntoa(frame[off + 14:off + 18]), dst=socket.inet_ntoa(frame[off + 24:off + 28]))
         return pkt
-    if etype != ETH_IPV4 or frame[off] >> 4 != 4:
+    if etype == ETH_IPV6 and frame[off] >> 4 == 6:
+        plen, proto, ttl = struct.unpack('!HBB', frame[off + 4:off + 8])
+        pkt.update(src=ipaddress.IPv6Address(frame[off + 8:off + 24]).compressed,
+                   dst=ipaddress.IPv6Address(frame[off + 24:off + 40]).compressed, ip_len=40 + plen, ttl=ttl, ipv6=True)
+        t, ihl = off + 40, 40
+        while proto in IPV6_EXT or proto == 44:
+            if proto == 44:  # fragment header: only the first fragment carries the transport header
+                if struct.unpack('!H', frame[t + 2:t + 4])[0] & 0xFFF8:
+                    return None
+                proto, t, ihl = frame[t], t + 8, ihl + 8
+                continue
+            size = (frame[t + 1] + 2) * 4 if proto == 51 else (frame[t + 1] + 1) * 8
+            proto, t, ihl = frame[t], t + size, ihl + size
+        if proto == 58:
+            proto = 1  # ICMPv6: same header layout as ICMP for type, code and payload
+    elif etype != ETH_IPV4 or frame[off] >> 4 != 4:
         return None
-
-    ihl = (frame[off] & 0x0F) * 4
-    ip_len, frag, ttl, proto = struct.unpack('!H2xHBB', frame[off + 2:off + 10])
-    if frag & 0x1FFF:
-        return None  # non-first fragment: no transport header
-    pkt.update(src=socket.inet_ntoa(frame[off + 12:off + 16]), dst=socket.inet_ntoa(frame[off + 16:off + 20]),
-               ip_len=ip_len, ttl=ttl)
-    t = off + ihl
+    else:
+        ihl = (frame[off] & 0x0F) * 4
+        ip_len, frag, ttl, proto = struct.unpack('!H2xHBB', frame[off + 2:off + 10])
+        if frag & 0x1FFF:
+            return None  # non-first fragment: no transport header
+        pkt.update(src=socket.inet_ntoa(frame[off + 12:off + 16]), dst=socket.inet_ntoa(frame[off + 16:off + 20]),
+                   ip_len=ip_len, ttl=ttl)
+        t = off + ihl
+    ip_len = pkt['ip_len']
     if proto == 6:
         sport, dport, seq, ack, offflags = struct.unpack('!HHIIH', frame[t:t + 14])
         bits = offflags & 0x3F

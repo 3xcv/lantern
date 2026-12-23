@@ -57,7 +57,7 @@ def analyze(a, capture):
     output.report(alerts, eng, Path(capture).name, out / 'report.md', response)
 
     color = sys.stdout.isatty()
-    print(f'{eng.packets:,} packets ({skipped:,} skipped: IPv6, fragments or unsupported), {len(eng.flows):,} connections, {len(alerts)} alerts\n')
+    print(f'{eng.packets:,} packets ({skipped:,} skipped: fragments or unsupported), {len(eng.flows):,} connections, {len(alerts)} alerts\n')
     for al in sorted(alerts, key=lambda x: (output.SEV_RANK[x['severity']], x['ts'])):
         sev = al['severity'].upper().ljust(8)
         if color:

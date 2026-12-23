@@ -14,7 +14,7 @@ from collections import Counter, defaultdict, deque
 from datetime import datetime, timezone
 
 DEFAULTS = {
-    'home_net': ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'],
+    'home_net': ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7', 'fe80::/10'],
     'suppress': 600,
     'portscan': {'ports': 15, 'window': 60},
     'sweep': {'hosts': 15, 'window': 60},
@@ -179,7 +179,7 @@ class Engine:
         self._track_flow(p)
         if p['proto'] == 'tcp' and p['flags'] == 'S':
             self._syn(p)
-        elif p['proto'] == 'icmp' and p['icmp_type'] == 8 and self.is_home(p['dst']):
+        elif p['proto'] == 'icmp' and p['icmp_type'] == (128 if p.get('ipv6') else 8) and self.is_home(p['dst']):
             self._sweep(p)
         if p.get('dns') and not p['dns']['response']:
             self._dns(p)
