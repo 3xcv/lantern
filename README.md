@@ -22,6 +22,8 @@
 
 ---
 
+<p align="center"><img src="docs/demo.gif" alt="Lantern analysing the demo capture: 21 alerts from signatures and behaviour detections" width="100%"/></p>
+
 Lantern is a network intrusion detection system (NIDS) with an IPS-style response option. It reads packet captures
 (`.pcap` / `.pcapng` from Wireshark or tcpdump) and reconstructs connections. It finds attacks two ways:
 
