@@ -1,9 +1,26 @@
-# Lantern: network intrusion detection from packet captures
+<p align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0d1117,100:ffb000&height=180&section=header&text=Lantern&fontSize=56&fontColor=ffffff&fontAlignY=34&desc=network%20intrusion%20detection%20from%20packet%20captures&descAlignY=56&descSize=17" alt="Lantern: network intrusion detection from packet captures" width="100%"/>
+</p>
 
-[![tests](https://github.com/3xcv/lantern/actions/workflows/tests.yml/badge.svg)](https://github.com/3xcv/lantern/actions/workflows/tests.yml)
-![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
-![No dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
-![License: MIT](https://img.shields.io/badge/license-MIT-yellow)
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=500&size=19&pause=1200&color=FFB000&center=true&vCenter=true&width=640&lines=Network%20IDS%20from%20packet%20captures;9%20behaviour%20detections%20%2B%20Suricata-style%20signatures;IPv4%20and%20IPv6%2C%20EVE%20and%20Zeek-style%20output" alt="Network IDS from packet captures · 9 behaviour detections + Suricata-style signatures · IPv4 and IPv6, EVE and Zeek-style output"/>
+</p>
+
+<p align="center">
+  <a href="https://github.com/3xcv/lantern/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/3xcv/lantern/tests.yml?branch=main&style=for-the-badge&label=tests&labelColor=0d1117" alt="tests"/></a>
+  <a href="https://github.com/3xcv/lantern/releases/latest"><img src="https://img.shields.io/github/v/release/3xcv/lantern?style=for-the-badge&labelColor=0d1117&color=00d4ff" alt="latest release"/></a>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&labelColor=0d1117" alt="Python: 3.10+"/>
+  <img src="https://img.shields.io/badge/Dependencies-none-2ea44f?style=for-the-badge&labelColor=0d1117" alt="Dependencies: none"/>
+  <img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge&labelColor=0d1117" alt="License: MIT"/>
+</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/Suricata-style%20rules-EF3B2D?style=for-the-badge&labelColor=0d1117" alt="Suricata: style rules"/>
+  <img src="https://img.shields.io/badge/IPv6-supported-6f42c1?style=for-the-badge&labelColor=0d1117" alt="IPv6: supported"/>
+</p>
+
+<p align="center"><a href="#quick-start">Quick start</a> · <a href="#detections">Detections</a> · <a href="#the-demo-attack-story">The demo attack story</a> · <a href="#response-ips-mode">Response (IPS mode)</a> · <a href="#security-of-the-tool-itself">Security of the tool itself</a> · <a href="#tests">Tests</a></p>
+
+---
 
 Lantern is a network intrusion detection system (NIDS) with an IPS-style response option. It reads packet captures
 (`.pcap` / `.pcapng` from Wireshark or tcpdump) and reconstructs connections. It finds attacks two ways:
